@@ -94,7 +94,7 @@ Bridges testnet USDC to Arc Testnet via Circle CCTP V2 (burn, Iris attestation, 
 
 ```bash
 bun install
-bun run dev
+bun run dev   # scripts/dev.ts: starts `next dev` and accepts the Vite-style --host/--port/--strictPort flags Arc Studio's preview restart appends
 ```
 
 ## Predict.live
