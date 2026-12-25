@@ -63,6 +63,7 @@ Object.assign(process.env, {
   PREDICT_RPC_URL: RPC,
   PREDICT_USDC_ADDRESS: usdc,
   PREDICT_ESCROW_ADDRESS: escrow,
+  PREDICT_ESCROW_DEPLOY_BLOCK: '0', // the local chain starts at 0; never inherit the testnet deploy block from .env
   PREDICT_EXPLORER_URL: 'http://localhost:1',
   PREDICT_OPERATOR_PRIVATE_KEY: bytesToHex(operatorAcct.getHdKey().privateKey as Uint8Array),
 })

@@ -164,3 +164,21 @@ Files in the repository for this: `Dockerfile` (the server image, about 340 MB, 
 - **Costs and funds:** the operator wallet pays gas for two transactions per round that has stakes; keep it funded. Rounds with no stakes cost nothing.
 - **Do not scale to zero:** hosts that sleep an idle service would stop price polling and the indexer; rounds would miss their lock and become refundable after an hour. Use an always-on plan.
 - **Backups:** the USDC history is rebuilt from the chain, but sessions and the pause flag live in the database.
+
+## 6. Using Supabase for the database
+
+Files: `supabase/migrations/20261225000000_predict_live_schema.sql` (tables, indexes, Row Level Security) and `supabase/optional_public_read_policies.sql` (only if a browser will ever read from Supabase directly; most setups should skip it).
+
+1. **Run the schema first.** Open the Supabase SQL editor and run the migration file (or `supabase db push`). It is safe to run twice, and it can also be run after the server has already created the tables: the create statements are skipped and the RLS and revoke block still applies. Do it before the server's first start so nothing is ever exposed: tables the server creates in `public` get Supabase's default grants to the `anon` and `authenticated` API roles, and RLS is what closes that.
+2. **What the RLS does here.** Every `predict_*` table has RLS on with no policies and no privileges for `anon` or `authenticated`, so Supabase's API cannot read or write them. The Predict.live server connects as `postgres` (the table owner), which bypasses RLS, so the app is unaffected. Do not add `force row level security`: it would lock the server out. The app never uses Supabase Auth or supabase-js, so there are no per-user policies to write.
+3. **Connection string.** In Supabase, open Connect and copy the *Direct* or *Session pooler* string (port 5432) into `DATABASE_URL`. If your server host has no IPv6 (the direct host is IPv6 only on the free tier), use the Session pooler string (`postgres.<project-ref>` user). Do not use the *Transaction pooler* (port 6543): the server relies on prepared statements and `select ... for update` inside transactions. Add `?sslmode=require` if the connection is refused. These connection settings are not verified against your project.
+4. **Check it.** In the SQL editor:
+
+   ```sql
+   select tablename, rowsecurity from pg_tables where schemaname = 'public' and tablename like 'predict\_%' order by 1;
+   select table_name, grantee, privilege_type from information_schema.role_table_grants
+   where table_schema = 'public' and table_name like 'predict\_%' and grantee in ('anon', 'authenticated');
+   ```
+
+   Every `rowsecurity` should be `true`, and the second query should return no rows.
+5. **Verified here** against a scratch Postgres with stand-in `anon` and `authenticated` roles: the file applies twice cleanly, 12 of 12 tables have RLS, `anon` is refused on every table, and the server's own checks (27 for points mode, 26 for USDC settlement and the event indexer) pass on a database created from this file.
